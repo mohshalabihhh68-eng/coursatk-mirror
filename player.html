@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تشغيل فيديو Coursatk</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:system-ui,sans-serif;background:#111;color:#eee;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+    .box{width:100%;max-width:800px;background:#1c1c24;border-radius:16px;padding:20px}
+    h2{text-align:center;margin-bottom:16px}
+    input,button{width:100%;padding:12px;margin-bottom:10px;border-radius:10px;border:1px solid #333;background:#0d0d12;color:#fff;font-size:16px}
+    button{background:#ff6b35;border:none;font-weight:bold;cursor:pointer}
+    button:disabled{opacity:.5}
+    video{width:100%;border-radius:12px;background:#000;margin-top:12px;aspect-ratio:16/9}
+    #msg{margin-top:10px;font-size:14px;color:#aaa;word-break:break-all;min-height:24px}
+    .ok{color:#2ecc71}.err{color:#e74c3c}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>تشغيل فيديو Coursatk</h2>
+    <input id="vid" value="21580" placeholder="Video ID" />
+    <button id="btn" onclick="go()">▶ تشغيل</button>
+    <div id="msg">اضغط تشغيل</div>
+    <video id="v" controls playsinline></video>
+  </div>
+  <script>
+    const TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjo3NTEwMiwicm9sZSI6InN0dWRlbnQiLCJ1dWlkIjoiNmY4NmViNzVlMGNiYzkyYTQ2MzRmZDM5NzMyZmU1NjUifQ.vtogp7QoIQ8MFhR5MZTSKW-NNWCfYVpJ6ORS6dzPQ_k";
+    const API = "https://api.coursatk.online/api/v1";
+
+    async function go() {
+      const id = document.getElementById("vid").value.trim();
+      const msg = document.getElementById("msg");
+      const video = document.getElementById("v");
+      const btn = document.getElementById("btn");
+      btn.disabled = true;
+      msg.className = "";
+      msg.textContent = "جاري جلب الرابط...";
+
+      try {
+        const r = await fetch(API + "/video/" + id + "/stream-weave/play", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + TOKEN,
+            "Accept": "application/json",
+            "Origin": "https://coursatk.online",
+            "Referer": "https://coursatk.online/"
+          }
+        });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const j = await r.json();
+        if (!j.success || !j.data || !j.data.stream_url) throw new Error("مفيش رابط");
+
+        const streamUrl = j.data.stream_url;
+        const token = j.data.token || "";
+
+        msg.className = "ok";
+        msg.textContent = "تم ✓";
+
+        if (window._hls) { window._hls.destroy(); window._hls = null; }
+
+        if (Hls.isSupported()) {
+          const hls = new Hls({
+            xhrSetup: (xhr) => {
+              if (token) xhr.setRequestHeader("Authorization", "Bearer " + token);
+            }
+          });
+          hls.loadSource(streamUrl);
+          hls.attachMedia(video);
+          hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(()=>{}));
+          hls.on(Hls.Events.ERROR, (_, e) => {
+            if (e.fatal) { msg.className="err"; msg.textContent="خطأ: "+(e.details||e.type); }
+          });
+          window._hls = hls;
+        } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          video.src = streamUrl;
+          video.play().catch(()=>{});
+        } else {
+          throw new Error("المتصفح لا يدعم HLS");
+        }
+      } catch (e) {
+        msg.className = "err";
+        msg.textContent = "فشل: " + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
